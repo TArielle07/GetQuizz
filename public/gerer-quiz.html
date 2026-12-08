@@ -40,11 +40,21 @@
             <h1 class="titre-page" id="gq-titre">Chargement du quiz…</h1>
             <p class="sous-titre"><span class="statut" id="gq-statut"></span> <span id="gq-details"></span></p>
 
-            <!--Bouton Publier : visible seulement pour un brouillon-->
+            <!--Brouillon : Publier + Modifier le quiz | Publié : Modifier ce quiz (le cache aux étudiants)-->
             <div class="gq-actions">
                 <button type="button" class="bouton bouton-turquoise" id="btn-publier" hidden>Publier</button>
-                <a class="bouton bouton-blanc" href="creer-quiz.html" id="btn-modifier-infos">Modifier le quiz</a>
+                <a class="bouton bouton-blanc" href="creer-quiz.html" id="btn-modifier-infos" hidden>
+                    Modifier le quiz
+                </a>
+                <button type="button" class="bouton bouton-blanc" id="btn-cacher" hidden>Modifier ce quiz</button>
+                <button type="button" class="bouton bouton-danger" id="btn-supprimer-quiz">Supprimer le quiz</button>
             </div>
+
+            <!--Message affiché seulement quand le quiz est publié-->
+            <p class="gq-info" id="gq-info-publie" hidden>
+                Ce quiz est visible par les étudiants. Pour le modifier, cliquez sur « Modifier ce quiz » :
+                il sera caché aux étudiants jusqu'à ce que vous le publiiez de nouveau.
+            </p>
 
             <p class="quiz-message" id="gq-message" aria-live="polite"></p>
 
