@@ -602,101 +602,184 @@ app.get('/api/etudiant/quiz', verifierConnexion, verifierEtudiant, async (req, r
     }
 });
 
+// Détail d'une tentative pour l'affichage : Q1 = 1, Q2 = 0, ...
+function detailTentative(tentative) {
+    return tentative.reponses.map((r, i) => ({
+        numero: i + 1,
+        question: r.questionTexte,
+        votreReponse: r.reponseTexte,
+        bonneReponse: r.bonneReponseTexte,
+        points: r.estBonne ? 1 : 0
+    }));
+}
 
-// Un quiz publié avec ses questions, SANS les bonnes réponses
-app.get('/api/etudiant/quiz/:id', verifierConnexion, verifierEtudiant, async (req, res) => {
-    try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
-            return res.status(404).json({ message: 'Quiz introuvable.' });
-        }
-        // publie: true -> un brouillon répond 404, comme s'il n'existait pas
-        const quiz = await Quiz.findOne({ _id: req.params.id, publie: true })
-            .select('titre description theme difficulte');
-        if (!quiz) {
-            return res.status(404).json({ message: 'Quiz introuvable.' });
-        }
-
-        const questions = await Question.find({ quiz: quiz._id })
-            .select('texte type').sort({ createdAt: 1 }).lean();
-        // select('texte question') : le champ estBonne n'est PAS envoyé
-        const reponses = await Reponse.find({ question: { $in: questions.map(q => q._id) } })
-            .select('texte question').sort({ _id: 1 }).lean();
-
-        const resultat = questions.map(q => ({
-            ...q,
-            reponses: reponses
-                .filter(r => String(r.question) === String(q._id))
-                .map(r => ({ _id: r._id, texte: r.texte }))
-        }));
-
-        res.json({ quiz, questions: resultat });
-    } catch (err) {
-        console.error('Erreur quiz étudiant :', err.message);
-        res.status(500).json({ message: 'Erreur du serveur.' });
-    }
-});
-
-// Soumettre ses réponses : { reponses: [ { question: "<id>", reponse: "<id>" }, ... ] }
+// Soumettre ses réponses (UNE seule fois)
 app.post('/api/etudiant/quiz/:id/soumettre', verifierConnexion, verifierEtudiant, async (req, res) => {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) {
-            return res.status(404).json({ message: 'Quiz introuvable.' });
-        }
-        const quiz = await Quiz.findOne({ _id: req.params.id, publie: true });
-        if (!quiz) {
-            return res.status(404).json({ message: 'Quiz introuvable.' });
+            return res.status(404).json({
+                message: 'Quiz introuvable.'
+            });
         }
 
-        const questions = await Question.find({ quiz: quiz._id }).sort({ createdAt: 1 });
-        const reponsesQuiz = await Reponse.find({ question: { $in: questions.map(q => q._id) } });
-        const envoyees = Array.isArray(req.body.reponses) ? req.body.reponses : [];
+        const quiz = await Quiz.findOne({
+            _id: req.params.id,
+            publie: true
+        });
+
+        if (!quiz) {
+            return res.status(404).json({
+                message: 'Quiz introuvable.'
+            });
+        }
+
+        // Une seule tentative : on refuse une 2e soumission
+        // (même après F5 ou reconnexion)
+        const dejaFait = await Tentative.findOne({
+            etudiant: req.session.utilisateur.id,
+            quiz: quiz._id
+        });
+
+        if (dejaFait) {
+            return res.status(409).json({
+                message: 'Vous avez déjà répondu à ce quiz.'
+            });
+        }
+
+        const questions = await Question.find({
+            quiz: quiz._id
+        }).sort({ createdAt: 1, _id: 1 });
+
+        const reponsesQuiz = await Reponse.find({
+            question: {
+                $in: questions.map(q => q._id)
+            }
+        });
+
+        const envoyees = Array.isArray(req.body.reponses)
+            ? req.body.reponses
+            : [];
 
         // Vérifier que CHAQUE question a reçu une réponse valide
         const lignes = [];
+
         for (let i = 0; i < questions.length; i++) {
             const q = questions[i];
-            const choix = envoyees.find(r => String(r.question) === String(q._id));
+
+            const choix = envoyees.find(
+                r => String(r.question) === String(q._id)
+            );
+
+            const reponsesDeQ = reponsesQuiz.filter(
+                r => String(r.question) === String(q._id)
+            );
+
             // La réponse choisie doit exister ET appartenir à cette question
-            const reponse = choix && reponsesQuiz.find(r =>
-                String(r._id) === String(choix.reponse) && String(r.question) === String(q._id));
+            const reponse = choix && reponsesDeQ.find(
+                r => String(r._id) === String(choix.reponse)
+            );
 
             if (!reponse) {
-                return res.status(400).json({ message: `Question ${i + 1} : choisissez une réponse.` });
+                return res.status(400).json({
+                    message: `Question ${i + 1} : choisissez une réponse.`
+                });
             }
-            lignes.push({ question: q._id, reponse: reponse._id, estBonne: reponse.estBonne });
+
+            const bonne = reponsesDeQ.find(r => r.estBonne);
+
+            lignes.push({
+                question: q._id,
+                reponse: reponse._id,
+                questionTexte: q.texte,
+                reponseTexte: reponse.texte,
+                bonneReponseTexte: bonne ? bonne.texte : '',
+                estBonne: reponse.estBonne
+            });
         }
 
+        // Score et pourcentage calculés sur le serveur
         const score = lignes.filter(l => l.estBonne).length;
+        const total = questions.length;
+
+        const pourcentage = total > 0
+            ? Math.round((score / total) * 100)
+            : 0;
+
+        // Enregistrer la tentative dans la base de données
         const tentative = await Tentative.create({
             etudiant: req.session.utilisateur.id,
             quiz: quiz._id,
             reponses: lignes,
             score,
-            total: questions.length
+            total,
+            pourcentage
         });
 
-        res.status(201).json({ message: 'Réponses envoyées.', tentativeId: tentative._id, score, total: questions.length });
+        res.status(201).json({
+            message: 'Réponses envoyées.',
+            tentativeId: tentative._id,
+            score,
+            total,
+            pourcentage
+        });
+
     } catch (err) {
+        // Code 11000 : la base a bloqué un doublon
+        // (deux clics très rapides sur Soumettre)
+        if (err.code === 11000) {
+            return res.status(409).json({
+                message: 'Vous avez déjà répondu à ce quiz.'
+            });
+        }
+
         console.error('Erreur soumission :', err.message);
-        res.status(500).json({ message: 'Erreur du serveur.' });
+
+        res.status(500).json({
+            message: 'Erreur du serveur.'
+        });
     }
 });
 
+// Résultat de l'étudiant connecté pour un quiz :
+// note, pourcentage et détail par question
+app.get('/api/etudiant/quiz/:id/resultat', verifierConnexion, verifierEtudiant, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({
+                message: 'Résultat introuvable.'
+            });
+        }
 
+        const tentative = await Tentative.findOne({
+            etudiant: req.session.utilisateur.id,
+            quiz: req.params.id
+        }).populate('quiz', 'titre');
 
+        if (!tentative) {
+            return res.status(404).json({
+                message: 'Résultat introuvable.'
+            });
+        }
 
+        res.json({
+            titre: tentative.quiz
+                ? tentative.quiz.titre
+                : 'Quiz supprimé',
+            score: tentative.score,
+            total: tentative.total,
+            pourcentage: tentative.pourcentage,
+            reussi: tentative.pourcentage >= 60,
+            details: detailTentative(tentative)
+        });
 
+    } catch (err) {
+        console.error('Erreur résultat étudiant :', err.message);
 
-
-
-
-
-
-
-
-
-
-
+        res.status(500).json({
+            message: 'Erreur du serveur.'
+        });
+    }
+});
 
 
 // Connexion MongoDB et démarrage du serveur
