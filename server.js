@@ -567,18 +567,40 @@ app.get('/api/etudiant', verifierConnexion, verifierEtudiant, (req, res) => {
 
 
 // Liste des quiz PUBLIÉS seulement (les brouillons ne sortent jamais)
+// dejaFait = true si l'étudiant a déjà répondu : le bouton « Répondre » sera désactivé
 app.get('/api/etudiant/quiz', verifierConnexion, verifierEtudiant, async (req, res) => {
     try {
         const quiz = await Quiz.find({ publie: true })
             .select('titre description theme difficulte updatedAt')
-            .sort({ updatedAt: -1 });
-        res.json(quiz);
+            .sort({ updatedAt: -1 })
+            .lean();
+
+        // Les tentatives de CET étudiant
+        const tentatives = await Tentative.find({
+            etudiant: req.session.utilisateur.id
+        }).lean();
+
+        const resultat = quiz.map(q => {
+            const t = tentatives.find(
+                t => String(t.quiz) === String(q._id)
+            );
+
+            return {
+                ...q,
+                dejaFait: Boolean(t),
+                score: t ? t.score : null,
+                total: t ? t.total : null,
+                pourcentage: t ? t.pourcentage : null
+            };
+        });
+
+        res.json(resultat);
+
     } catch (err) {
         console.error('Erreur liste étudiant :', err.message);
         res.status(500).json({ message: 'Erreur du serveur.' });
     }
 });
-
 
 
 // Un quiz publié avec ses questions, SANS les bonnes réponses
