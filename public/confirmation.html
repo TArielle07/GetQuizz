@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Réponses envoyées</title>
+    <title>Mon résultat</title>
 
     <!--Police-->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,12 +34,26 @@
         <!--End header-->
 
         <main class="main-container">
+            <a class="lien-retour" href="etudiant.html">← Retour aux quiz</a>
+
+            <!--Résultat : rempli par confirmation.js avec les données du serveur-->
             <section class="carte carte-turquoise-clair confirmation">
                 <div class="etat-vide-icone">&#9989;</div>
-                <h2>Vos réponses ont bien été envoyées !</h2>
+                <h2 id="conf-message">Vos réponses ont bien été envoyées !</h2>
                 <p class="carte-texte" id="conf-titre"></p>
                 <p class="confirmation-score" id="conf-score"></p>
-                <a class="bouton bouton-turquoise" href="etudiant.html">Retour aux quiz</a>
+                <span class="pastille" id="conf-statut" hidden></span>
+            </section>
+
+            <!--Détail des points par question : Q1 = 1, Q2 = 0...-->
+            <section class="res-section" id="conf-detail" hidden>
+                <h2>Détail par question</h2>
+                <table class="tableau">
+                    <thead>
+                        <tr><th>Question</th><th>Votre réponse</th><th>Points</th></tr>
+                    </thead>
+                    <tbody id="conf-lignes"></tbody>
+                </table>
             </section>
         </main>
 
