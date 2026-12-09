@@ -1,5 +1,5 @@
 /* =========================================================
-   PAGE PUBLIQUE D'UN QUIZ (quiz.html?id=...) — US08
+   PAGE PUBLIQUE D'UN QUIZ (quiz.html?id=...) — US08, US09
    Afficher les questions, choisir les réponses, Soumettre
    ========================================================= */
 {
@@ -14,7 +14,6 @@
     let elBtnSoumettre = document.querySelector("#btn-soumettre");
 
     let questionsQuiz = [];
-    let titreQuiz = "";
 
     // 1. Charger le quiz et afficher chaque question avec ses boutons radio
     async function chargerQuiz() {
@@ -22,15 +21,26 @@
             let reponse = await fetch(API_URL + "/etudiant/quiz/" + idQuiz);
             let donnees = await reponse.json();
 
-            // Quiz introuvable ou brouillon : le serveur répond 404
+            // Déjà fait (409) : on montre le lien vers le résultat au lieu du quiz
+            if (reponse.status === 409) {
+                elTitre.textContent = donnees.message;
+                let elLien = document.createElement("a");
+                elLien.className = "lien-resultat";
+                elLien.href = "confirmation.html?quiz=" + idQuiz;
+                elLien.textContent = "Voir mon résultat";
+                elDescription.appendChild(elLien);
+                elForm.hidden = true;
+                return;
+            }
+
+            // Quiz introuvable, brouillon ou en cours de modification : le serveur répond 404
             if (!reponse.ok) {
                 elTitre.textContent = donnees.message || "Quiz introuvable.";
                 elForm.hidden = true;
                 return;
             }
 
-            titreQuiz = donnees.quiz.titre;
-            elTitre.textContent = titreQuiz;
+            elTitre.textContent = donnees.quiz.titre;
             elDescription.textContent = donnees.quiz.description;
             questionsQuiz = donnees.questions;
 
@@ -100,19 +110,20 @@
             });
             let resultat = await reponse.json();
 
+            // Déjà soumis (409) : on montre le résultat existant
+            if (reponse.status === 409) {
+                window.location.href = "confirmation.html?quiz=" + idQuiz;
+                return;
+            }
+
             if (!reponse.ok) {
                 elMessage.textContent = resultat.message || "Erreur lors de l'envoi.";
                 elBtnSoumettre.disabled = false;
                 return;
             }
 
-            // On garde le résultat pour la page de confirmation
-            sessionStorage.setItem("resultatQuiz", JSON.stringify({
-                titre: titreQuiz,
-                score: resultat.score,
-                total: resultat.total
-            }));
-            window.location.href = "confirmation.html";
+            // La page de résultat demande le détail au serveur
+            window.location.href = "confirmation.html?quiz=" + idQuiz;
 
         } catch (error) {
             elMessage.textContent = "Impossible de joindre le serveur.";
