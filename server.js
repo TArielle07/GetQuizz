@@ -20,10 +20,11 @@ app.use(session({
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
+    rolling: true,
     cookie: {
         httpOnly: true,
         secure: false,
-        maxAge: 1000 * 60 * 60
+        maxAge: 1000 * 60 * 30
     }
 }));
 
