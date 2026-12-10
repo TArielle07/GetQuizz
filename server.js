@@ -794,6 +794,45 @@ app.get('/api/etudiant/quiz', verifierConnexion, verifierEtudiant, async (req, r
     }
 });
 
+// Un quiz publié avec ses questions, SANS les bonnes réponses
+// Si l'étudiant y a déjà répondu : 409, il ne peut pas le refaire
+app.get('/api/etudiant/quiz/:id', verifierConnexion, verifierEtudiant, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({ message: 'Quiz introuvable.' });
+        }
+        // publie: true -> un brouillon (ou un quiz en cours de modification) répond 404
+        const quiz = await Quiz.findOne({ _id: req.params.id, publie: true })
+            .select('titre description theme difficulte');
+        if (!quiz) {
+            return res.status(404).json({ message: 'Quiz introuvable.' });
+        }
+
+        const dejaFait = await Tentative.findOne({ etudiant: req.session.utilisateur.id, quiz: quiz._id });
+        if (dejaFait) {
+            return res.status(409).json({ message: 'Vous avez déjà répondu à ce quiz.' });
+        }
+
+        const questions = await Question.find({ quiz: quiz._id })
+            .select('texte type').sort({ createdAt: 1, _id: 1 }).lean();
+        // select('texte question') : le champ estBonne n'est PAS envoyé
+        const reponses = await Reponse.find({ question: { $in: questions.map(q => q._id) } })
+            .select('texte question').sort({ _id: 1 }).lean();
+
+        const resultat = questions.map(q => ({
+            ...q,
+            reponses: reponses
+                .filter(r => String(r.question) === String(q._id))
+                .map(r => ({ _id: r._id, texte: r.texte }))
+        }));
+
+        res.json({ quiz, questions: resultat });
+    } catch (err) {
+        console.error('Erreur quiz étudiant :', err.message);
+        res.status(500).json({ message: 'Erreur du serveur.' });
+    }
+});
+
 // Détail d'une tentative pour l'affichage : Q1 = 1, Q2 = 0, ...
 function detailTentative(tentative) {
     return tentative.reponses.map((r, i) => ({
