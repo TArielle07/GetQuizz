@@ -619,6 +619,99 @@ app.delete('/api/quiz/:id', verifierConnexion, verifierEnseignant, async (req, r
         });
     }
 });
+// Statistiques d'une liste de tentatives
+function statistiques(tentatives) {
+    const nb = tentatives.length;
+    const pourcentages = tentatives.map(t => t.pourcentage);
+
+    return {
+        nbEtudiants: nb,
+
+        moyenne: nb > 0
+            ? Math.round(
+                pourcentages.reduce((a, b) => a + b, 0) / nb
+            )
+            : 0,
+
+        nbReussis: tentatives.filter(
+            t => t.pourcentage >= 60
+        ).length,
+
+        meilleure: nb > 0
+            ? Math.max(...pourcentages)
+            : 0,
+
+        plusBasse: nb > 0
+            ? Math.min(...pourcentages)
+            : 0
+    };
+}
+
+
+// Tableau de bord des résultats (US11) :
+// statistiques + chaque étudiant + détail de ses réponses
+app.get('/api/resultats', verifierConnexion, verifierEnseignant, async (req, res) => {
+    try {
+        // Récupérer les quiz appartenant à l'enseignant connecté
+        const quizDuProf = await Quiz.find({
+            enseignant: req.session.utilisateur.id
+        })
+            .select('titre publie')
+            .sort({ createdAt: 1 })
+            .lean();
+
+        // Récupérer toutes les tentatives liées à ses quiz
+        const tentatives = await Tentative.find({
+            quiz: {
+                $in: quizDuProf.map(q => q._id)
+            }
+        })
+            .populate('etudiant', 'nom')
+            .sort({ createdAt: 1 })
+            .lean();
+
+        // Organiser les résultats par quiz
+        const parQuiz = quizDuProf.map(q => {
+            const lignes = tentatives
+                .filter(t => String(t.quiz) === String(q._id))
+                .map(t => ({
+                    etudiant: t.etudiant
+                        ? t.etudiant.nom
+                        : 'Étudiant supprimé',
+
+                    score: t.score,
+                    total: t.total,
+                    pourcentage: t.pourcentage,
+                    reussi: t.pourcentage >= 60,
+                    bonnes: t.score,
+                    mauvaises: t.total - t.score,
+                    date: t.createdAt,
+                    details: detailTentative(t)
+                }));
+
+            return {
+                _id: q._id,
+                titre: q.titre,
+                publie: q.publie,
+                stats: statistiques(lignes),
+                tentatives: lignes
+            };
+        });
+
+        // Envoyer les statistiques globales et les résultats par quiz
+        res.json({
+            global: statistiques(tentatives),
+            quiz: parQuiz
+        });
+
+    } catch (err) {
+        console.error('Erreur résultats :', err.message);
+
+        res.status(500).json({
+            message: 'Erreur du serveur.'
+        });
+    }
+});
 
 // ===== MOT DE PASSE =====
 app.put('/api/mot-de-passe', verifierConnexion, async (req, res) => {
