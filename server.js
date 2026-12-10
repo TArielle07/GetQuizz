@@ -521,6 +521,105 @@ app.delete('/api/questions/:id', verifierConnexion, verifierEnseignant, async (r
     }
 });
 
+// ===== SPRINT 4 : CACHER, SUPPRIMER, RÉSULTATS (enseignant) =====
+
+// Cacher un quiz publié pour le modifier : il repasse en brouillon.
+// Les étudiants ne le voient plus jusqu'à ce que le professeur clique sur « Publier ».
+app.put('/api/quiz/:id/depublier', verifierConnexion, verifierEnseignant, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({
+                message: 'Quiz introuvable.'
+            });
+        }
+
+        const quiz = await Quiz.findOne({
+            _id: req.params.id,
+            enseignant: req.session.utilisateur.id
+        });
+
+        if (!quiz) {
+            return res.status(404).json({
+                message: 'Quiz introuvable.'
+            });
+        }
+
+        quiz.publie = false;
+        await quiz.save();
+
+        res.json({
+            message: 'Quiz caché aux étudiants pendant la modification.'
+        });
+
+    } catch (err) {
+        console.error('Erreur dépublication :', err.message);
+
+        res.status(500).json({
+            message: 'Erreur du serveur.'
+        });
+    }
+});
+
+
+// Supprimer un quiz (US12) :
+// ses questions, leurs réponses et les tentatives des étudiants
+app.delete('/api/quiz/:id', verifierConnexion, verifierEnseignant, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({
+                message: 'Quiz introuvable.'
+            });
+        }
+
+        const quiz = await Quiz.findOne({
+            _id: req.params.id,
+            enseignant: req.session.utilisateur.id
+        });
+
+        if (!quiz) {
+            return res.status(404).json({
+                message: 'Quiz introuvable.'
+            });
+        }
+
+        // Récupérer les questions du quiz
+        const questions = await Question.find({
+            quiz: quiz._id
+        });
+
+        // Supprimer les réponses associées aux questions
+        await Reponse.deleteMany({
+            question: {
+                $in: questions.map(q => q._id)
+            }
+        });
+
+        // Supprimer les questions
+        await Question.deleteMany({
+            quiz: quiz._id
+        });
+
+        // Supprimer les tentatives des étudiants
+        await Tentative.deleteMany({
+            quiz: quiz._id
+        });
+
+        // Supprimer le quiz
+        await quiz.deleteOne();
+
+        res.json({
+            message: 'Quiz supprimé.'
+        });
+
+    } catch (err) {
+        console.error('Erreur suppression quiz :', err.message);
+
+        res.status(500).json({
+            message: 'Erreur du serveur.'
+        });
+    }
+});
+
 // ===== MOT DE PASSE =====
 app.put('/api/mot-de-passe', verifierConnexion, async (req, res) => {
     try {
