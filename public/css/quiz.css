@@ -183,3 +183,130 @@
     font-size: 28px;
     font-weight: 700;
 }
+
+
+/* =========================================================
+   SPRINT 4 : résultats, statistiques, quiz déjà complété
+   ========================================================= */
+
+/* Bouton désactivé (quiz déjà complété) */
+.bouton:disabled,
+.bouton:disabled:hover,
+.bouton:disabled:active {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* Bouton rouge : supprimer le quiz */
+.bouton-danger {
+    background-color: #ffffff;
+    border-color: #C62828;
+    color: #C62828;
+    box-shadow: 4px 4px 0 #C62828;
+}
+
+/* Note et lien « Voir mon résultat » sur la carte d'un quiz fait */
+.note-quiz {
+    font-weight: 700;
+}
+
+.lien-resultat {
+    font-weight: 700;
+    color: #35484B;
+}
+
+/* Pastilles Réussi / Échec */
+.pastille {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 2px solid #35484B;
+}
+
+.pastille-reussi { background-color: #9EE2DB; }
+.pastille-echec  { background-color: #F8B9CA; }
+
+/* Points : bonne réponse en vert, mauvaise en rouge */
+.points-bon  { color: #2f7d73; font-weight: 700; }
+.points-faux { color: #C62828; font-weight: 700; }
+
+/* Tuiles de statistiques */
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
+    margin: 16px 0 24px;
+}
+
+.stat {
+    padding: 16px;
+    background-color: #ffffff;
+    border: 2px solid #35484B;
+    border-radius: 14px;
+    box-shadow: 4px 4px 0 #9EE2DB;
+}
+
+.stat-valeur {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.stat-libelle {
+    margin: 4px 0 0;
+    font-size: 13px;
+}
+
+/* Une section par quiz (résultats) ou le détail (résultat étudiant) */
+.res-section {
+    margin-top: 32px;
+}
+
+.res-section h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* Tableaux */
+.tableau {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: #ffffff;
+    border: 2px solid #35484B;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.tableau th,
+.tableau td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #d2f4f0;
+    vertical-align: top;
+}
+
+.tableau th {
+    background-color: #d2f4f0;
+}
+
+.tableau summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.res-detail {
+    margin: 8px 0 0;
+    padding-left: 18px;
+}
+
+/* Message sous les boutons d'un quiz publié (page Gérer le quiz) */
+.gq-info {
+    margin: 0 0 24px;
+    font-weight: 600;
+}
