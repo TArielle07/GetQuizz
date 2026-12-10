@@ -68,9 +68,30 @@ const tentativeSchema = new mongoose.Schema({
     total: { type: Number, default: 0 }
 }, { timestamps: true });
 
+//Table des tentatives (réponses des étudiants) : UNE seule tentative par étudiant et par quiz
+const tentativeSchema = new mongoose.Schema({
+    // Relations : qui a répondu, et à quel quiz
+    etudiant: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    quiz: { type: mongoose.Schema.Types.ObjectId, ref: 'Quiz', required: true },
+    // Une ligne par question. Les textes sont COPIÉS au moment de la soumission :
+    // si le prof modifie le quiz plus tard, le résultat de l'étudiant reste juste.
+    reponses: [{
+        question: { type: mongoose.Schema.Types.ObjectId, ref: 'Question' },
+        reponse: { type: mongoose.Schema.Types.ObjectId, ref: 'Reponse' },
+        questionTexte: { type: String, default: '' },
+        reponseTexte: { type: String, default: '' },
+        bonneReponseTexte: { type: String, default: '' },
+        estBonne: { type: Boolean, default: false }
+    }],
+    score: { type: Number, default: 0 },
+    total: { type: Number, default: 0 },
+    pourcentage: { type: Number, default: 0 }
+}, { timestamps: true });
+
+// La base refuse une 2e tentative du même étudiant pour le même quiz
+tentativeSchema.index({ etudiant: 1, quiz: 1 }, { unique: true });
+
 const Tentative = mongoose.model('Tentative', tentativeSchema, 'tentatives');
-
-
 
 
 
